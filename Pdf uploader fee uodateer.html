@@ -1,0 +1,300 @@
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1-Click Ultra Fast Bulk Fee Updater</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 950px;
+            margin: auto;
+            background: #fff;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        h2 { text-align: center; color: #1e3a8a; margin-bottom: 20px; }
+        .url-box {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .url-box label { font-weight: bold; display: block; margin-bottom: 6px; color: #1e3a8a; }
+        .url-input-group { display: flex; gap: 10px; }
+        .url-input-group input {
+            flex: 1; padding: 10px; border: 1px solid #94a3b8; border-radius: 5px; font-size: 14px;
+        }
+        .btn-save-url {
+            background-color: #334155; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer;
+        }
+        .upload-box {
+            border: 2px dashed #3b82f6; padding: 25px; text-align: center; border-radius: 8px; background-color: #eff6ff; margin-bottom: 20px;
+        }
+        #status { text-align: center; font-weight: bold; color: #0284c7; margin-bottom: 15px; font-size: 16px; }
+        .action-bar { display: flex; gap: 12px; margin-bottom: 15px; flex-wrap: wrap; align-items: center; }
+        .btn-sync {
+            background-color: #2563eb; color: white; border: none; padding: 12px 22px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: bold; 
+display: none;
+        }
+        .btn-sync:hover { background-color: #1d4ed8; }
+        .btn-sync:disabled { background-color: #93c5fd; cursor: not-allowed; }
+        .btn-copy {
+            background-color: #10b981; color: white; border: none; padding: 12px 18px; border-radius: 6px; cursor: pointer; font-size: 15px; display: none;
+        }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #cbd5e1; padding: 10px 12px; text-align: left; font-size: 14px; }
+        th { background-color: #1e3a8a; color: white; }
+        tr:nth-child(even) { background-color: #f8fafc; }
+        .badge { padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 12px; }
+        .badge-pending { background: #e2e8f0; color: #475569; }
+        .badge-loading { background: #fef08a; color: #854d0e; }
+        .badge-success { background: #dcfce7; color: #166534; }
+        .badge-error { background: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>⚡ 1-Shot Ultra Fast Fee Receipt Updater</h2>
+    
+    <div class="url-box">
+        <label for="webhook-url">🔗 Google Apps Script Web App URL (/exec वाला लिंक):</label>
+        <div class="url-input-group">
+            <input type="text" id="webhook-url" placeholder="https://google.com" />
+            <button class="btn-save-url" onclick="saveWebhookUrl()">💾 URL Save करें</button>
+        </div>
+    </div>
+
+    <div class="upload-box">
+        <p><strong>अपनी Multi-Page Fee Receipt PDF चुनें:</strong></p>
+        <input type="file" id="pdf-upload" accept="application/pdf" />
+    </div>
+
+    <div id="status"></div>
+    
+    <div class="action-bar">
+        <button id="sync-btn" class="btn-sync" onclick="sendAllAtOnce()">🚀 एक ही क्लिक में सारा डेटा Google Sheet में भेजें</button>
+        <button id="copy-btn" class="btn-copy" onclick="copyTableData()">📋 डेटा कॉपी करें</button>
+    </div>
+
+    <table id="result-table" style="display: none;">
+        <thead>
+            <tr>
+                <th>Page</th>
+                <th>Admission No.</th>
+                <th>Student Name</th>
+                <th>Month Name</th>
+                <th>Date</th>
+                <th>Sheet Update Status</th>
+            </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+    </table>
+</div>
+
+<script>
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    let extractedReceipts = [];
+
+    window.onload = function() {
+        const savedUrl = localStorage.getItem('GAS_FEE_WEBHOOK_URL');
+        if (savedUrl) {
+            document.getElementById('webhook-url').value = savedUrl;
+        }
+    };
+
+    function saveWebhookUrl() {
+        const url = document.getElementById('webhook-url').value.trim();
+        if (!url.includes("/exec")) {
+            alert("⚠️ कृपया सही Google Apps Script Web App URL (जिसके अंत में /exec हो) डालें!");
+            return;
+        }
+        localStorage.setItem('GAS_FEE_WEBHOOK_URL', url);
+        alert("✅ Web App URL सेव हो गया है!");
+    }
+
+    document.getElementById('pdf-upload').addEventListener('change', async function(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const statusDiv = document.getElementById('status');
+        const table = document.getElementById('result-table');
+        const tbody = document.getElementById('table-body');
+        const copyBtn = document.getElementById('copy-btn');
+        const syncBtn = document.getElementById('sync-btn');
+
+        statusDiv.innerText = "⏳ PDF प्रोसेस हो रही है, कृपया प्रतीक्षा करें...";
+        tbody.innerHTML = "";
+        extractedReceipts = [];
+        table.style.display = "none";
+        copyBtn.style.display = "none";
+        syncBtn.style.display = "none";
+
+        const fileReader = new FileReader();
+        fileReader.onload = async function() {
+            const typedarray = new Uint8Array(this.result);
+            const pdf = await pdfjsLib.getDocument(typedarray).promise;
+            const totalPages = pdf.numPages;
+
+            for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+                const page = await pdf.getPage(pageNum);
+                const textContent = await page.getTextContent();
+                const pageText = textContent.items.map(item => item.str).join(' ');
+
+                const admMatch = pageText.match(/(?:Adm No\.|Admission No\.)\s*:\s*([A-Za-z0-9\/-]+)/i);
+                const admNo = admMatch ? admMatch[1].trim() : "Not Found";
+
+                const nameMatch = pageText.match(/(?:Student Name|Name)\s*:\s*([A-Z\s]+?)(?=\s*Class\s*:)/i);
+                const studentName = nameMatch ? nameMatch[1].trim() : "Not Found";
+
+                const dateMatch = pageText.match(/Date\s*:\s*(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4})/i);
+                const receiptDate = dateMatch ? dateMatch[1].trim() : "Not Found";
+
+                const monthMatches = [...pageText.matchAll(/Fees\s*\(([^)]+)\)/gi)];
+                let months = "Not Found";
+                if (monthMatches.length > 0) {
+                    const uniqueMonths = [...new Set(monthMatches.map(m => m[1].trim()))];
+                    months = uniqueMonths.join(', ');
+                }
+
+                if (admNo !== "Not Found" || studentName !== "Not Found") {
+                    const rowIndex = extractedReceipts.length;
+                    extractedReceipts.push({ pageNum, admNo, studentName, months, receiptDate });
+
+                    const row = `<tr id="row-${rowIndex}">
+                        <td>${pageNum}</td>
+                        <td><strong>${admNo}</strong></td>
+                        <td>${studentName}</td>
+                        <td>${months}</td>
+                        <td>${receiptDate}</td>
+                        <td id="status-cell-${rowIndex}"><span class="badge badge-pending">⏳ Pending</span></td>
+                    </tr>`;
+                    tbody.insertAdjacentHTML('beforeend', row);
+                }
+            }
+
+            if (extractedReceipts.length > 0) {
+                statusDiv.innerText = `✅ कुल ${extractedReceipts.length} छात्रों की रसीदें तैयार हैं!`;
+                table.style.display = "table";
+                syncBtn.style.display = "inline-block";
+                copyBtn.style.display = "inline-block";
+            } else {
+                statusDiv.innerText = "❌ PDF में कोई भी रसीद डेटा नहीं मिला।";
+            }
+        };
+        fileReader.readAsArrayBuffer(file);
+    });
+
+
+
+// Sabhi Extracted Details ko ek hi rawText mein badalkar Apps Script ko bhejna
+    async function sendAllAtOnce() {
+        const webhookUrl = document.getElementById('webhook-url').value.trim();
+        if (!webhookUrl) {
+            alert("⚠️ कृपया पहले ऊपर Google Apps Script Web App URL डालें!");
+            return;
+        }
+
+        const syncBtn = document.getElementById('sync-btn');
+        const statusDiv = document.getElementById('status');
+        
+        syncBtn.disabled = true;
+        statusDiv.innerText = "🚀 डेटा Google Sheet में भेजा जा रहा है, कृपया प्रतीक्षा करें...";
+
+        // Sabhi rows ko Loading state mein dikhayein
+        extractedReceipts.forEach((_, idx) => {
+            const cell = document.getElementById(`status-cell-${idx}`);
+            if (cell) cell.innerHTML = `<span class="badge badge-loading">⏳ Updating...</span>`;
+        });
+
+        // Har student ke liye Apps Script ke anusaar rawText block banayein
+        const combinedRawText = extractedReceipts.map(item => {
+            return [
+                `ADMISSION NO: ${item.admNo}`,
+                `Student Name: ${item.studentName}`,
+                `Date: ${item.receiptDate}`,
+                `FEES ${item.months}`
+            ].join('\n');
+        }).join('\n\n');
+
+        try {
+            const response = await fetch(webhookUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'text/plain;charset=utf-8'
+                },
+                body: JSON.stringify({ rawText: combinedRawText })
+            });
+
+            const resData = await response.json();
+
+            if (resData.status === "success" || resData.status === "not_found") {
+                const details = resData.details?.details || [];
+
+                // Har student ka status table mein update karein
+                extractedReceipts.forEach((item, idx) => {
+                    const cell = document.getElementById(`status-cell-${idx}`);
+                    const match = details.find(d => 
+                        String(d.admissionNo).replace(/\s/g, "").toUpperCase() === String(item.admNo).replace(/\s/g, "").toUpperCase()
+                    );
+
+                    if (match && match.updated) {
+                        const updatedTabs = match.sheets.filter(s => s.status).map(s => s.tab).join(', ');
+                        cell.innerHTML = `<span class="badge badge-success">✅ Updated (${updatedTabs})</span>`;
+                    } else {
+                        cell.innerHTML = `<span class="badge badge-error">❌ Not Found in Sheet</span>`;
+                    }
+                });
+
+                const totalFound = resData.details?.totalStudentsFound || 0;
+                const totalUpdated = resData.details?.totalUpdated || 0;
+                statusDiv.innerText = `🎉 प्रक्रिया पूरी हुई! कुल ${totalFound} में से ${totalUpdated} छात्रों की फीस अपडेट हो गई।`;
+            } else {
+                statusDiv.innerText = `⚠️ सर्वर संदेश: ${resData.message || "Update failed"}`;
+                extractedReceipts.forEach((_, idx) => {
+                    document.getElementById(`status-cell-${idx}`).innerHTML = `<span class="badge badge-error">⚠️ Error</span>`;
+                });
+            }
+
+        } catch (error) {
+            console.error(error);
+            statusDiv.innerText = "❌ नेटवर्क या CORS एरर! कृपया Web App URL और Deployment की जाँच करें।";
+            extractedReceipts.forEach((_, idx) => {
+                document.getElementById(`status-cell-${idx}`).innerHTML = `<span class="badge badge-error">❌ Failed</span>`;
+            });
+        } finally {
+            syncBtn.disabled = false;
+        }
+    }
+
+    function copyTableData() {
+        if (extractedReceipts.length === 0) return;
+        let text = "Page\tAdmission No.\tStudent Name\tMonth Name\tDate\n";
+        extractedReceipts.forEach(r => {
+            text += `${r.pageNum}\t${r.admNo}\t${r.studentName}\t${r.months}\t${r.receiptDate}\n`;
+        });
+        navigator.clipboard.writeText(text).then(() => {
+            alert("📋 टेबल का डेटा कॉपी हो गया है! आप इसे सीधे Excel या Sheet में पेस्ट कर सकते हैं।");
+        });
+    }
+</script>
+
+</body>
+</html>
